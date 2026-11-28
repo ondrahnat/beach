@@ -523,8 +523,16 @@ function playersIn(t){const out=new Set();for(const l of t.leagues)for(const tm 
 const isCvf=l=>(l.system||'').startsWith('cvf-');
 // status from the days the girls' leagues actually play (a league can play on Sunday of a tournament dated Saturday)
 function playDays(t){const ds=(t.leagues||[]).filter(l=>l.when&&l.when.date&&focusKeys(l).length).map(l=>l.when.date);return ds.length?ds.sort():[t.date]}
+// every girl in this tournament already has her final placement (all her matches are over)
+const _done=new WeakMap();
+function allPlaced(t){if(_done.has(t))return _done.get(t);let res=false;
+  try{const need=new Set(),got=new Set();
+    for(const lg of t.leagues||[]){const fks=focusKeys(lg);if(!fks.length)continue;let L=null;try{L=build(t,lg,false)}catch{}
+      for(const k of fks){const tm=lg.teams.find(x=>x.key===k);for(const g of (focusOf(tm)||[])){need.add(g);const fr=L&&L.final&&L.final.find(r=>r.key===k);if(fr&&!fr.q)got.add(g)}}}
+    res=need.size>0&&[...need].every(g=>got.has(g))}catch{}
+  _done.set(t,res);return res}
 function statusOf(t){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Prague'});const ds=playDays(t);
-  if(today<ds[0])return 'upcoming';if(today>ds[ds.length-1])return 'finished';return 'live'}
+  if(today<ds[0])return 'upcoming';if(today>ds[ds.length-1])return 'finished';return allPlaced(t)?'finished':'live'}
 
 /* ---- build a league model (PVS or ČVS) ---- */
 function buildPvs(t,league,forceProj){
