@@ -60,6 +60,18 @@ async function pvsDiscover(known) {
 }
 
 /* ---------------- ČVS ---------------- */
+// text of a PDF (ČVS propositions); null when it can't be read
+async function pdfText(url) {
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (BeachDraw)' } }); if (!r.ok) { log(`  ! ${r.status} ${url}`); return null; }
+    const data = new Uint8Array(await r.arrayBuffer());
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const doc = await pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
+    let out = '';
+    for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); for (const it of tc.items) out += it.str + (it.hasEOL ? '\n' : ' '); out += '\n'; }
+    return out;
+  } catch (e) { log('  ! propozice: ' + e.message); return null; }
+}
 async function cvfTournament(id, url) {
   url = url || `${L.CVF}/beachvolejbal/turnaje?tournamentId=${id}`;
   const html = await get(url); if (!html) return null;
@@ -93,6 +105,31 @@ async function cvfTournament(id, url) {
     }
     total = info.pairs.length;
   }
+  // propositions PDF: day and start of qualification and main draw, their models (Q18-skup-KO ...), venue
+  let props = null;
+  if (info.propozice && t.status !== 'finished') {
+    const text = await pdfText(new URL(info.propozice, L.CVF).href);
+    if (text) props = L.parseCvfProps(text, t.date);
+    if (props) log(`  propozice: Q ${JSON.stringify(props.q)} HS ${JSON.stringify(props.hs)}`);
+  }
+  if (props && props.hs && props.hs.size) t.mainSize = props.hs.size;
+  for (const lg of t.leagues) {
+    const isQ = /^kvalifikace/i.test(lg.name), isHS = /^hlavní/i.test(lg.name);
+    const st = props ? (isQ ? props.q : isHS ? props.hs : null) : null;
+    if (st && st.date) {
+      lg.when = { date: st.date, start: st.start, checkin: null, venue: props.venue || null, src: [st.src] };
+      if (isQ && props.hs && props.hs.date) lg.when.next = { name: 'Hlavní soutěž', date: props.hs.date, start: props.hs.start, src: props.hs.src };
+    } else if (isQ && new Date(t.date + 'T12:00:00Z').getUTCDay() === 6) {
+      // ČVS qualification is on Friday from 14:00 (as the propositions usually say)
+      lg.when = { date: L.addDays(t.date, -1), start: '14:00', checkin: null, venue: null, src: ['Obvyklý začátek kvalifikace ČVS (pátek 14:00), propozice se nepodařilo přečíst'], assumed: true };
+    }
+    // before the draw sheet exists: the model from the propositions lets the app project the groups by seed
+    if (lg.system === 'cvf' && !lg.official && isQ && props && props.q) {
+      const sys = L.cvfModelSystem(props.q.model);
+      if (sys && lg.teams.length <= (props.q.size || 99)) { lg.system = sys; lg.model = props.q.model; lg.teams = lg.teams.map((x, i) => ({ ...x, no: x.seed, seed: i + 1 })); }
+    }
+  }
+  t.status = L.tStatus(t, today);
   t.teamsTotal = total || null;
   return t;
 }

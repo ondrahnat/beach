@@ -301,6 +301,8 @@ export function parseCvfDetail(html, parseHTML) {
   const date = dm ? `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` : null;
   const kat = (body.match(/kategorie:\s*(U\d{2}\s*(?:ženy|dívky))/i) || [])[1] || (title.match(/U\d{2}/) || [''])[0] + ' ženy';
   const sheetA = [...d.querySelectorAll('a')].find(a => /docs\.google\.com\/spreadsheets/.test(a.getAttribute('href') || ''));
+  const propA = [...d.querySelectorAll('a')].find(a => /\.pdf(\?|$)/i.test(a.getAttribute('href') || '') && /propozic/i.test((a.getAttribute('href') || '') + ' ' + txt(a)));
+  const propozice = propA ? propA.getAttribute('href') : null;
   const sheet = sheetA ? sheetA.getAttribute('href') : null;
   const level = ((title.match(/\((celostátní|oblastní|halový)[^)]*\)/i) || [])[1] || (/Mistrovství|MČR/i.test(title) ? 'MČR' : '')).toLowerCase().replace('mčr', 'MČR') || null;
   const name = title.replace(/\s*\((celostátní|oblastní|halový)[^)]*\)\s*/i, ' ').replace(/\s+/g, ' ').trim() + (/ženy/i.test(title) ? '' : ' ženy');
@@ -320,7 +322,32 @@ export function parseCvfDetail(html, parseHTML) {
     }
     break;
   }
-  return { title, place, date, category: catNorm(kat), sheet, level, name, pairs, girls: hasGirl(body) };
+  return { title, place, date, category: catNorm(kat), sheet, propozice, level, name, pairs, girls: hasGirl(body) };
+}
+
+// ČVS propositions (PDF text): when qualification and main draw start, their models and sizes, venue
+export function parseCvfProps(text, tDate) {
+  const T = nfc(text).replace(/\s+/g, ' ');
+  const y = tDate ? tDate.slice(0, 4) : null;
+  const day = (d, m) => y ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+  const stage = re => { const m = T.match(re); return m ? { date: day(m[1], m[2]), start: `${m[3].padStart(2, '0')}:${m[4]}`, src: m[0].trim() } : null; };
+  const q = stage(/(\d{1,2})\.\s?(\d{1,2})\.?\s*[^\d\s–-]*\s*[–-]?\s*(?:případná\s+)?kvalifikace[^0-9]{0,30}?(\d{1,2})[:.](\d{2})/i);
+  const hs = stage(/(\d{1,2})\.\s?(\d{1,2})\.?\s*[^\d\s–-]*\s*[–-]?\s*hlavní soutěž[^0-9]{0,30}?(\d{1,2})[:.](\d{2})/i);
+  const qm = T.match(/kvalifikace pro (\d+) dvojic[^)]{0,80}?model\s+(Q\d+[\w-]*)/i);
+  const hm = T.match(/hlavní soutěž pro (\d+) dvojic[\s\S]{0,300}?model\s+(H\d+[\w-]*)/i);
+  const fromQ = (T.match(/(\d+) dvojic z kvalifikace/i) || [])[1];
+  const venue = ((T.match(/MÍSTO KONÁNÍ\s+(.+?)(?:,\s*N\d{1,2}°|\s+POŘADATEL|$)/i) || [])[1] || '').trim() || null;
+  if (q && qm) Object.assign(q, { size: +qm[1], model: qm[2] });
+  if (hs && hm) Object.assign(hs, { size: +hm[1], model: hm[2], fromQ: fromQ ? +fromQ : null });
+  return { q, hs, venue };
+}
+// ČVS model code from the propositions -> template the app knows (same seeding and match numbers)
+export function cvfModelSystem(model) {
+  if (!model) return null;
+  if (/^Q18-skup/i.test(model)) return 'cvf-q18';
+  if (/^H16d?-?(mod)?skup(mod)?/i.test(model)) return 'cvf-h16-skupmod';
+  if (/^H24-2KO/i.test(model)) return 'cvf-h24-2ko';
+  return null;
 }
 
 // minimal CSV parser (gviz output: every field quoted)
