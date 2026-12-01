@@ -326,8 +326,22 @@ export function parseCvfDetail(html, parseHTML) {
 }
 
 // ČVS propositions (PDF text): when qualification and main draw start, their models and sizes, venue
+// PDF text extraction splits words at letters with diacritics ("p ř ípadná", "sout ěž"): glue such pieces back
+const DIA = 'ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž';
+export function fixPdfSplits(s) {
+  const lone = new RegExp(`^[${DIA}]{1,3}[,.;:)]?$`);
+  return nfc(s).split('\n').map(line => {
+    const parts = line.split(/( +)/);
+    for (let i = 0; i < parts.length; i += 2) {
+      if (!lone.test(parts[i])) continue;
+      if (i > 0 && parts[i - 1] === ' ') parts[i - 1] = '';
+      if (i + 1 < parts.length && parts[i + 1] === ' ' && !/[,.;:)]$/.test(parts[i]) && /^[a-zà-ž]/i.test(parts[i + 2] || '')) parts[i + 1] = '';
+    }
+    return parts.join('');
+  }).join('\n');
+}
 export function parseCvfProps(text, tDate) {
-  const T = nfc(text).replace(/\s+/g, ' ');
+  const T = fixPdfSplits(text).replace(/\s+/g, ' ').replace(/ ([,.;:)])/g, '$1');
   const y = tDate ? tDate.slice(0, 4) : null;
   const day = (d, m) => y ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
   const stage = re => { const m = T.match(re); return m ? { date: day(m[1], m[2]), start: `${m[3].padStart(2, '0')}:${m[4]}`, src: m[0].trim() } : null; };
