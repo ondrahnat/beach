@@ -453,7 +453,7 @@ const I18N={
   h2hFill:'Vyberte soupeřku (jméno a příjmení) a zobrazí se vzájemné zápasy.',
   h2hNote:(d,n)=>`Počítá se ze zápasů, které jsou v datech (od ${d}). Pražská beachliga u starších turnajů výsledky jednotlivých zápasů na webu nezveřejňuje, u ${n} turnajů máme jen konečná umístění.`,
   wo:'skreč',
-  leagueN:n=>`${n}. liga`,cvfPreDraw:'Los a rozpis zápasů zveřejní ČVS před turnajem (Google tabulka na stránce turnaje). Zatím je k dispozici jen startovní listina.',whenTitle:'Kdy a kde hraje',wStart:'začátek',wCheckin:'prezence',wFrom:'Z propozic turnaje',wPlaces:'v propozicích je uvedeno více míst',wNoInfo:'Organizátor zatím nezveřejnil, kdy se která liga hraje.',showAll:n=>`Zobrazit celé pořadí (${n})`,noResult:'umístění zatím nezveřejněno',
+  leagueN:n=>`${n}. liga`,cvfPreDraw:'Los a rozpis zápasů zveřejní ČVS před turnajem (Google tabulka na stránce turnaje). Zatím je k dispozici jen startovní listina.',whenTitle:'Kdy a kde hraje',wNext:'Při postupu:',wStart:'začátek',wCheckin:'prezence',wFrom:'Z propozic turnaje',wPlaces:'v propozicích je uvedeno více míst',wNoInfo:'Organizátor zatím nezveřejnil, kdy se která liga hraje.',showAll:n=>`Zobrazit celé pořadí (${n})`,noResult:'umístění zatím nezveřejněno',
   queue:n=>`Ve frontě čeká ${n} turnajů. Jedno kliknutí na Obnovit výsledky načte dalších asi 8.`,
   busy:n=>`Probíhá aktualizace, obvykle 5 až 20 minut. Tlačítko se znovu zapne, až doběhne, a stránka se obnoví sama.`,
   noData:'Data se nepodařilo načíst. Zkus stránku znovu načíst za minutu.',qualif:'Kvalifikace',main:'Hlavní soutěž',stage:'Část',
@@ -492,7 +492,7 @@ const I18N={
   h2hFill:'Choose an opponent (first and last name) to see the matches.',
   h2hNote:(d,n)=>`Counted from the matches in the data (since ${d}). For older tournaments the Prague league site does not publish single match results; for ${n} tournaments we only have final places.`,
   wo:'walkover',
-  leagueN:n=>`League ${n}`,cvfPreDraw:'ČVS publishes the draw and schedule before the tournament (Google sheet on the tournament page). For now only the start list is available.',whenTitle:'When and where',wStart:'start',wCheckin:'check-in',wFrom:'From the tournament notice',wPlaces:'the notice lists more venues',wNoInfo:'The organiser has not published yet when each league plays.',showAll:n=>`Show full standings (${n})`,noResult:'place not published yet',
+  leagueN:n=>`League ${n}`,cvfPreDraw:'ČVS publishes the draw and schedule before the tournament (Google sheet on the tournament page). For now only the start list is available.',whenTitle:'When and where',wNext:'If she advances:',wStart:'start',wCheckin:'check-in',wFrom:'From the tournament notice',wPlaces:'the notice lists more venues',wNoInfo:'The organiser has not published yet when each league plays.',showAll:n=>`Show full standings (${n})`,noResult:'place not published yet',
   queue:n=>`${n} tournaments are queued. One tap on Refresh results loads about 8 more.`,
   busy:n=>`An update is running, usually 5 to 20 minutes. The button turns back on when it finishes and the page reloads by itself.`,
   noData:'The data could not be loaded. Reload the page in a minute.',qualif:'Qualification',main:'Main draw',stage:'Stage',
@@ -557,7 +557,7 @@ function buildPvs(t,league,forceProj){
 function buildCvf(t,league,forceProj){
   const byKey=Object.fromEntries(league.teams.map(x=>[x.key,x]));
   const mainL=t.leagues.find(l=>l.system&&l.system!=='cvf-q18');
-  const tpl=cvfTemplate(league.system,{mainSize:mainL?cvfTemplate(mainL.system)?.size:24});
+  const tpl=cvfTemplate(league.system,{mainSize:mainL?cvfTemplate(mainL.system)?.size:(t.mainSize||24)});
   const hasOff=!!(league.official&&league.official.matches&&league.official.matches.length);
   if(!tpl)return {kind:'cvf-raw',byKey,groups:[],ko:[],official:hasOff,hasOfficial:hasOff,raw:league.official?.matches||[]};
   const R=resolveTpl(tpl,league.teams,forceProj?null:league.official);
@@ -603,14 +603,17 @@ function girlLeagues(t){return t.leagues.filter(l=>focusKeys(l).length)}
 function whenList(t){return girlLeagues(t).filter(l=>l.when).map(l=>({l,w:l.when,date:l.when.date||t.date,venue:l.when.venue||(!l.when.places?t.venue:null)}))}
 function whenShort(t,l){const w=l.when;if(!w)return '';const d=w.date||t.date;return [fmtDayLong(d)+' '+fmtDM(d),w.start].filter(Boolean).join(' · ')}
 function whenBox(t){
-  if(t.source!=='pvs'||!girlLeagues(t).length)return '';
-  const W=whenList(t);
+  if(!girlLeagues(t).length)return '';
+  const W=whenList(t);if(t.source!=='pvs'&&!W.length)return '';
+  const hasMain=W.some(x=>/^hlavní/i.test(x.l.name));
   if(!W.length)return statusOf(t)==='finished'?'':`<div class="when"><span class="eyebrow">${T('whenTitle')}</span><span class="note">${T('wNoInfo')}</span></div>`;
   const rows=W.map(({l,w,date,venue})=>{
     const tm=[w.start?`${T('wStart')} ${esc(w.start)}`:'',w.checkin?`${T('wCheckin')} ${esc(w.checkin)}`:''].filter(Boolean).join(', ');
     const place=venue?esc(venue):w.places?`${esc(t.venue||'')} <small>(${T('wPlaces')}: ${w.places.map(esc).join('; ')})</small>`:'';
-    return `<div class="wl"><b>${esc(l.name)}</b> · ${esc(fmtDayLong(date))} ${esc(fmtDate(date))}${tm?' · '+tm:''}${place?' · '+place:''}</div>
-      <div class="src">${T('wFrom')}: „${w.src.map(esc).join(' / ')}“</div>`}).join('');
+    const nx=w.next&&!hasMain?`<div class="wl">${T('wNext')} <b>${esc(w.next.name)}</b> · ${esc(fmtDayLong(w.next.date))} ${esc(fmtDate(w.next.date))}${w.next.start?' · '+T('wStart')+' '+esc(w.next.start):''}</div>`:'';
+    const src=w.assumed?esc(w.src[0]):`${T('wFrom')}: „${[...w.src,...(nx&&w.next.src?[w.next.src]:[])].map(esc).join(' / ')}“`;
+    return `<div class="wl"><b>${esc(l.name)}</b> · ${esc(fmtDayLong(date))} ${esc(fmtDate(date))}${tm?' · '+tm:''}${place?' · '+place:''}</div>${nx}
+      <div class="src">${src}</div>`}).join('');
   return `<div class="when"><span class="eyebrow">${T('whenTitle')}</span>${rows}</div>`;
 }
 /* ---- list view ---- */
