@@ -453,7 +453,7 @@ const I18N={
   h2hFill:'Vyberte soupeřku (jméno a příjmení) a zobrazí se vzájemné zápasy.',
   h2hNote:(d,n)=>`Počítá se ze zápasů, které jsou v datech (od ${d}). Pražská beachliga u starších turnajů výsledky jednotlivých zápasů na webu nezveřejňuje, u ${n} turnajů máme jen konečná umístění.`,
   wo:'skreč',
-  leagueN:n=>`${n}. liga`,whenTitle:'Kdy a kde hraje',wStart:'začátek',wCheckin:'prezence',wFrom:'Z propozic turnaje',wPlaces:'v propozicích je uvedeno více míst',wNoInfo:'Organizátor zatím nezveřejnil, kdy se která liga hraje.',showAll:n=>`Zobrazit celé pořadí (${n})`,noResult:'umístění zatím nezveřejněno',
+  leagueN:n=>`${n}. liga`,cvfPreDraw:'Los a rozpis zápasů zveřejní ČVS před turnajem (Google tabulka na stránce turnaje). Zatím je k dispozici jen startovní listina.',whenTitle:'Kdy a kde hraje',wStart:'začátek',wCheckin:'prezence',wFrom:'Z propozic turnaje',wPlaces:'v propozicích je uvedeno více míst',wNoInfo:'Organizátor zatím nezveřejnil, kdy se která liga hraje.',showAll:n=>`Zobrazit celé pořadí (${n})`,noResult:'umístění zatím nezveřejněno',
   queue:n=>`Ve frontě čeká ${n} turnajů. Jedno kliknutí na Obnovit výsledky načte dalších asi 8.`,
   busy:n=>`Probíhá aktualizace, obvykle 5 až 20 minut. Tlačítko se znovu zapne, až doběhne, a stránka se obnoví sama.`,
   noData:'Data se nepodařilo načíst. Zkus stránku znovu načíst za minutu.',qualif:'Kvalifikace',main:'Hlavní soutěž',stage:'Část',
@@ -492,7 +492,7 @@ const I18N={
   h2hFill:'Choose an opponent (first and last name) to see the matches.',
   h2hNote:(d,n)=>`Counted from the matches in the data (since ${d}). For older tournaments the Prague league site does not publish single match results; for ${n} tournaments we only have final places.`,
   wo:'walkover',
-  leagueN:n=>`League ${n}`,whenTitle:'When and where',wStart:'start',wCheckin:'check-in',wFrom:'From the tournament notice',wPlaces:'the notice lists more venues',wNoInfo:'The organiser has not published yet when each league plays.',showAll:n=>`Show full standings (${n})`,noResult:'place not published yet',
+  leagueN:n=>`League ${n}`,cvfPreDraw:'ČVS publishes the draw and schedule before the tournament (Google sheet on the tournament page). For now only the start list is available.',whenTitle:'When and where',wStart:'start',wCheckin:'check-in',wFrom:'From the tournament notice',wPlaces:'the notice lists more venues',wNoInfo:'The organiser has not published yet when each league plays.',showAll:n=>`Show full standings (${n})`,noResult:'place not published yet',
   queue:n=>`${n} tournaments are queued. One tap on Refresh results loads about 8 more.`,
   busy:n=>`An update is running, usually 5 to 20 minutes. The button turns back on when it finishes and the page reloads by itself.`,
   noData:'The data could not be loaded. Reload the page in a minute.',qualif:'Qualification',main:'Main draw',stage:'Stage',
@@ -521,6 +521,8 @@ function seasonOf(t){const d=new Date(t.date+'T12:00:00');if(seriesOf(t)==='pbl'
 function catOf(t){return (t.category||'').replace('Ž','').replace('Z','')}
 function playersIn(t){const out=new Set();for(const l of t.leagues)for(const tm of l.teams)for(const p of (focusOf(tm)||[]))out.add(p);return [...out]}
 const isCvf=l=>(l.system||'').startsWith('cvf-');
+// ČVS start list before the draw is published: only the registered pairs, no projected groups (ČVS systems differ from PVS)
+const preDraw=(t,l)=>t.source==='cvf'&&!isCvf(l)&&!l.official;
 // status from the days the girls' leagues actually play (a league can play on Sunday of a tournament dated Saturday)
 function playDays(t){const ds=(t.leagues||[]).filter(l=>l.when&&l.when.date&&focusKeys(l).length).map(l=>l.when.date);return ds.length?ds.sort():[t.date]}
 // every girl in this tournament already has her final placement (all her matches are over)
@@ -634,7 +636,7 @@ function listView(){
       for(const k of fks){const tm=lg.teams.find(x=>x.key===k);const who=(focusOf(tm)||[]).map(FIRST).join(' + ');
         const fr=L&&L.final&&L.final.find(r=>r.key===k);
         const fn=(focusOf(tm)||[]).map(x=>x.toLowerCase());const partner=[tm.p1,tm.p2].find(x=>!fn.includes((x||'').toLowerCase()));
-        const ln=(lg.name||'').match(/(\d+)/);const lgTxt=t.source==='pvs'&&ln?T('leagueN',ln[1]):(lg.system==='cvf-q18'?T('qualif'):'');
+        const ln=(lg.name||'').match(/(\d+)/);const lgTxt=t.source==='pvs'&&ln?T('leagueN',ln[1]):(lg.system==='cvf-q18'||/^kvalifikace/i.test(lg.name||'')?T('qualif'):/^náhradníci/i.test(lg.name||'')?lg.name:'');
         if(lg.system==='cvf-q18'&&fr&&fr.q)continue;
         if(/kvalifikace/i.test(lg.name||'')&&t.leagues.some(o=>o!==lg&&o.teams.some(x=>x.key===k)))continue;
         const bits=[lgTxt,!fr&&statusOf(t)!=='finished'?whenShort(t,lg):'',fr?placeTxt(fr):''].filter(Boolean).join(' · ');
@@ -669,7 +671,9 @@ function detailView(t){
   // her tournament (all stages)
   {const seenK=new Set();for(const p of playersIn(t)){const k=t.leagues.map(l=>l.teams.find(x=>(focusOf(x)||[]).includes(p))).find(Boolean)?.key;if(seenK.has(k))continue;seenK.add(k);h+=herBlock(t,p)}}
   // stage / league switch
-  if(t.leagues.length>1){h+=`<div class="toolbar"><div class="seg" role="group" aria-label="${T('stage')}">${t.leagues.map((l,i)=>`<button type="button" data-li="${i}" aria-pressed="${i===li}">${esc(l.system==='cvf-q18'?T('qualif'):l.system?T('main'):l.name)}</button>`).join('')}</div></div>`}
+  if(t.leagues.length>1){h+=`<div class="toolbar"><div class="seg" role="group" aria-label="${T('stage')}">${t.leagues.map((l,i)=>`<button type="button" data-li="${i}" aria-pressed="${i===li}">${esc(l.system==='cvf-q18'?T('qualif'):isCvf(l)?T('main'):l.name)}</button>`).join('')}</div></div>`}
+  if(preDraw(t,league)){h+=`<p class="note">${T('cvfPreDraw')}</p>`+pairsBlock(league,new Set(focusKeys(league)));$('#view').innerHTML=h;bindBack();
+    document.querySelectorAll('[data-li]').forEach(b=>b.addEventListener('click',()=>{leagueSel[t.id]=+b.dataset.li;mode='auto';render()}));return}
   const L0=build(t,league,false);const proj=mode==='proj'||!L0.hasOfficial;const L=proj&&L0.hasOfficial?build(t,league,true):L0;
   h+=`<div class="toolbar"><div class="seg" role="group"><button type="button" data-mode="auto" aria-pressed="${!proj}" ${L0.hasOfficial?'':'disabled'}>${T('showOfficial')}</button><button type="button" data-mode="proj" aria-pressed="${proj}">${T('showProj')}</button></div>
     <span class="pill ${proj?'proj':'official'}">${proj?T('projected'):T('official')}</span></div>`;
@@ -691,6 +695,7 @@ function herBlock(t,player){
   const items=[];let me=null,info='',finTxt='',paths='';
   for(const lg of t.leagues){
     const tm=lg.teams.find(x=>(focusOf(x)||[]).includes(player));if(!tm)continue;me=tm;const k=tm.key;
+    if(preDraw(t,lg)){info=`${esc(lg.name)} · ${T('seed')} ${tm.seed}`;continue}
     const L=build(t,lg,false);const stageName=isCvf(lg)?(lg.system==='cvf-q18'?T('qualif'):T('main')):lg.name;
     const g=L.groups.find(x=>x.teams.includes(k));
     if(g)for(const m of [...g.matches].sort((a,b)=>(a.no||a.round||0)-(b.no||b.round||0)))if(m.a===k||m.b===k)items.push(tlItem(m,k,L,`${stageName} · ${T('group')} ${g.name}`));
