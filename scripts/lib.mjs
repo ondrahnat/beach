@@ -289,8 +289,8 @@ export function parseCvfList(html, parseHTML) {
   }
   return out;
 }
-// only national ABV tournaments marked celostátní, or MČR, youth women
-export const cvfCandidate = r => /národní/i.test(r.folder) && /U(14|16|18|20)\s*(ženy|dívky)/i.test(r.cat) && (/celostátní/i.test(r.name) || /MČR|Mistrovství/i.test(r.name));
+// every tournament the ČVS list files under "národní" (the list's own filter), youth women categories; not by name
+export const cvfCandidate = r => /národní/i.test(r.folder) && /U(14|16|18|20)\s*(ženy|dívky)/i.test(r.cat);
 
 export function parseCvfDetail(html, parseHTML) {
   const d = parseHTML(html);
@@ -302,8 +302,8 @@ export function parseCvfDetail(html, parseHTML) {
   const kat = (body.match(/kategorie:\s*(U\d{2}\s*(?:ženy|dívky))/i) || [])[1] || (title.match(/U\d{2}/) || [''])[0] + ' ženy';
   const sheetA = [...d.querySelectorAll('a')].find(a => /docs\.google\.com\/spreadsheets/.test(a.getAttribute('href') || ''));
   const sheet = sheetA ? sheetA.getAttribute('href') : null;
-  const level = ((title.match(/\((celostátní|oblastní)[^)]*\)/i) || [])[1] || (/Mistrovství|MČR/i.test(title) ? 'MČR' : '')).toLowerCase().replace('mčr', 'MČR') || null;
-  const name = title.replace(/\s*\((celostátní|oblastní)[^)]*\)\s*/i, ' ').replace(/\s+/g, ' ').trim() + (/ženy/i.test(title) ? '' : ' ženy');
+  const level = ((title.match(/\((celostátní|oblastní|halový)[^)]*\)/i) || [])[1] || (/Mistrovství|MČR/i.test(title) ? 'MČR' : '')).toLowerCase().replace('mčr', 'MČR') || null;
+  const name = title.replace(/\s*\((celostátní|oblastní|halový)[^)]*\)\s*/i, ' ').replace(/\s+/g, ' ').trim() + (/ženy/i.test(title) ? '' : ' ženy');
   // registered pairs (before the sheet exists): any table whose rows hold two "Jméno" columns
   const pairs = [];
   for (const t of d.querySelectorAll('table')) {
@@ -311,7 +311,13 @@ export function parseCvfDetail(html, parseHTML) {
     const iN = head.reduce((a, h, i) => (/^Jméno$/i.test(h) ? a.concat(i) : a), []);
     if (iN.length < 2) continue;
     const iB = head.findIndex(h => /^Body/i.test(h));
-    for (const tr of t.querySelectorAll('tr')) { if (!tr.querySelector('td')) continue; const c = [...tr.querySelectorAll('td')].map(txt); if (c.length > iN[1]) pairs.push({ p1: c[iN[0]], p2: c[iN[1]], index: iB >= 0 ? num(c[iB]) : null }); }
+    let section = null; // rows "Hlavní soutěž" / "Kvalifikace" / "Náhradníci" split the start list
+    for (const tr of t.querySelectorAll('tr')) {
+      const c = [...tr.querySelectorAll('td, th')].map(txt);
+      const one = c.filter(Boolean); if (one.length === 1 && /^(Hlavní soutěž|Kvalifikace|Náhradníci)$/i.test(one[0])) { section = one[0]; continue; }
+      if (!tr.querySelector('td')) continue; const d = [...tr.querySelectorAll('td')].map(txt);
+      if (d.length > iN[1]) pairs.push({ no: int(d[0]), p1: d[iN[0]], p2: d[iN[1]], index: iB >= 0 ? num(d[iB]) : null, section });
+    }
     break;
   }
   return { title, place, date, category: catNorm(kat), sheet, level, name, pairs, girls: hasGirl(body) };

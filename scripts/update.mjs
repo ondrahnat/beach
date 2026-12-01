@@ -85,9 +85,13 @@ async function cvfTournament(id, url) {
     if (first) t.start = first.time;
   }
   if (!t.leagues.length && info.pairs.length && t.status !== 'finished') {
-    const teams = info.pairs.map((p, i) => ({ seed: i + 1, key: L.keyOf(p.p1, p.p2), p1: p.p1, p2: p.p2, club: '', index: p.index }));
-    if (teams.some(x => L.isGirl(x.p1) || L.isGirl(x.p2))) t.leagues.push({ name: 'Hlavní soutěž', system: 'cvf', teams, official: null });
-    total = teams.length;
+    // registered pairs before the draw sheet exists, split into Hlavní soutěž / Kvalifikace / Náhradníci when the list says so
+    const sections = [...new Set(info.pairs.map(p => p.section || 'Hlavní soutěž'))];
+    for (const sec of sections) {
+      const teams = info.pairs.filter(p => (p.section || 'Hlavní soutěž') === sec).map((p, i) => ({ seed: p.no || i + 1, key: L.keyOf(p.p1, p.p2), p1: p.p1, p2: p.p2, club: '', index: p.index }));
+      if (teams.some(x => L.isGirl(x.p1) || L.isGirl(x.p2))) t.leagues.push({ name: sec, system: 'cvf', teams, official: null });
+    }
+    total = info.pairs.length;
   }
   t.teamsTotal = total || null;
   return t;
