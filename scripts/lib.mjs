@@ -427,7 +427,8 @@ export function cvfSystem(stage, teams, matches) {
   const rounds = new Set(matches.map(m => m.round));
   if (stage === 'HS' && teams.length === 16 && rounds.has('A-I') && rounds.has('A-W')) return 'cvf-h16-skupmod';
   if (stage === 'HS' && teams.length === 24 && rounds.has('IV') && rounds.has('17')) return 'cvf-h24-2ko';
-  if (stage === 'Q' && teams.length === 18 && rounds.has('A-I') && rounds.has('F-III')) return 'cvf-q18';
+  // Q18-skup: 6 groups of 3 (A-I .. F-III); with fewer than 18 pairs the missing seeds are byes
+  if (stage === 'Q' && teams.length <= 18 && teams.length >= 7 && rounds.has('A-I') && rounds.has('F-III')) return 'cvf-q18';
   return 'cvf';
 }
 

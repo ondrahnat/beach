@@ -124,9 +124,12 @@ async function cvfTournament(id, url) {
       lg.when = { date: L.addDays(t.date, -1), start: '14:00', checkin: null, venue: null, src: ['Obvyklý začátek kvalifikace ČVS (pátek 14:00), propozice se nepodařilo přečíst'], assumed: true };
     }
     // before the draw sheet exists: the model from the propositions lets the app project the groups by seed
-    if (lg.system === 'cvf' && !lg.official && isQ && props && props.q) {
+    if (lg.system === 'cvf' && isQ && props && props.q) {
       const sys = L.cvfModelSystem(props.q.model);
-      if (sys && lg.teams.length <= (props.q.size || 99)) { lg.system = sys; lg.model = props.q.model; lg.teams = lg.teams.map((x, i) => ({ ...x, no: x.seed, seed: i + 1 })); }
+      if (sys && lg.teams.length <= (props.q.size || 99)) {
+        lg.system = sys; lg.model = props.q.model;
+        if (!lg.official) lg.teams = lg.teams.map((x, i) => ({ ...x, no: x.seed, seed: i + 1 })); // start list numbers are overall, the draw seeds within Q
+      }
     }
   }
   t.status = L.tStatus(t, today);
