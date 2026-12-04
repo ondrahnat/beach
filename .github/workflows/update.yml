@@ -2,8 +2,8 @@ name: Aktualizace dat
 
 on:
   schedule:
-    - cron: '*/15 5-19 * * 6,0'   # víkendy každých 15 minut (cca 6-21 h českého času)
-    - cron: '17 */3 * * 1-5'      # pracovní dny každé 3 hodiny
+    - cron: '17 */3 * * *'        # každý den každé 3 hodiny (přihlášky, nové turnaje)
+    - cron: '*/15 5-19 * * *'     # každých 15 minut (cca 6-21 h), ale jen ve dny, kdy hráčka hraje turnaj
   workflow_dispatch:               # ruční spuštění (Actions -> Aktualizace dat -> Run workflow)
     inputs:
       history:
@@ -23,8 +23,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  # Častá kontrola (po 15 minutách) pokračuje jen ve dny, kdy podle data.json hráčka hraje
+  # (den turnaje, páteční kvalifikace, den hlavní soutěže) a turnaj ještě neskončil.
+  check:
     if: ${{ github.repository != 'ondrahnat/beach-sablona' }}   # šablona sama nic nestahuje
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.c.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: data.json
+          sparse-checkout-cone-mode: false
+      - id: c
+        name: Hraje se dnes?
+        run: |
+          if [ "${{ github.event.schedule }}" != "*/15 5-19 * * *" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          node >> "$GITHUB_OUTPUT" <<'EOF'
+          const fs = require('fs');
+          let d = {};
+          try { d = JSON.parse(fs.readFileSync('data.json', 'utf8')); } catch (e) {}
+          const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Prague' });
+          const days = t => [t.date, ...(t.leagues || []).flatMap(l => l.when ? [l.when.date, l.when.next && l.when.next.date] : [])].filter(Boolean);
+          const hit = (d.tournaments || []).filter(t => t.status !== 'finished' && days(t).includes(today));
+          console.error(hit.length ? 'Dnes se hraje: ' + hit.map(t => t.name).join(', ') : 'Dnes se nehraje, častá aktualizace se přeskočí');
+          console.log('run=' + (hit.length > 0));
+          EOF
+
+  update:
+    needs: check
+    if: ${{ needs.check.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment:
