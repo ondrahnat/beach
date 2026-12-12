@@ -111,3 +111,43 @@ jobs:
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  # Ve dny turnajů běží aktualizace dokola: po doběhnutí počká 10 minut a spustí se znovu sama
+  # (cca 6-21 h), takže nezávisí na plánovači GitHubu, který plánované běhy často vynechává.
+  next:
+    needs: [check, update]
+    if: ${{ always() && needs.check.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: data.json
+          sparse-checkout-cone-mode: false
+      - id: c
+        name: Hraje se dnes ještě?
+        run: |
+          node >> "$GITHUB_OUTPUT" <<'EOF'
+          const fs = require('fs');
+          let d = {};
+          try { d = JSON.parse(fs.readFileSync('data.json', 'utf8')); } catch (e) {}
+          const now = new Date();
+          const today = now.toLocaleDateString('en-CA', { timeZone: 'Europe/Prague' });
+          const hour = +now.toLocaleString('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', hour12: false });
+          const days = t => [t.date, ...(t.leagues || []).flatMap(l => l.when ? [l.when.date, l.when.next && l.when.next.date] : [])].filter(Boolean);
+          const hit = (d.tournaments || []).filter(t => t.status !== 'finished' && days(t).includes(today));
+          const go = hit.length > 0 && hour >= 6 && hour < 21;
+          console.error(go ? 'Dnes se hraje, další aktualizace za 10 minut' : 'Další častá aktualizace není potřeba');
+          console.log('run=' + go);
+          EOF
+      - name: Za 10 minut spustit znovu
+        if: steps.c.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 600
+          gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main
