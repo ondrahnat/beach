@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><title>Hnátová Beach Draw</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="cs"><head><meta charset="utf-8"><title>Holky Hnátovy Beach Draw</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Rozlosování, skupiny, play-off a výsledky beachvolejbalových turnajů.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23FFD23F%22 stroke=%22%2310202B%22 stroke-width=%223%22/%3E%3C/svg%3E">
 <style>body{margin:0}[hidden]{display:none!important}</style>
@@ -204,7 +204,7 @@ section.block{display:grid;gap:12px;padding-block:18px;border-top:1px solid var(
 </style>
 
 <header class="top"><div class="wrap">
-  <button class="brand" id="home" type="button"><span class="ball" aria-hidden="true"></span><span id="brandTxt">Hnátová Beach Draw</span></button>
+  <button class="brand" id="home" type="button"><span class="ball" aria-hidden="true"></span><span id="brandTxt">Holky Hnátovy Beach Draw</span></button>
   <div class="topright">
     <div class="updated" id="updated"></div>
     <a class="btn topbtn" id="ownerLink" href="https://claude.ai/artifact/BroEFXWcTXYNxhiq57D9ve" target="_blank" rel="noopener" hidden><span class="ri" aria-hidden="true">↻</span><span class="rt" id="ownerLinkTxt"></span></a>
@@ -580,7 +580,7 @@ function placeTxt(r){if(r.q)return 'Q';return r.place===r.to?r.place+'.':r.place
 function whenTxt(m){const bits=[];if(m.date)bits.push(esc(m.date));if(m.time)bits.push(esc(m.time));return bits.join(' ')}
 
 // Players, nicknames, photos, title and hidden ABV categories come from config.json (public site); these are the defaults
-let CFG={title:'Hnátová Beach Draw',players:[{name:'Helena Hnátová',nick:'Heli',photo:'photo-heli.jpg',abvExclude:['ZKY']},{name:'Markéta Hnátová',nick:'Maky',photo:'photo-maky.jpg'}]};
+let CFG={title:'Holky Hnátovy Beach Draw',players:[{name:'Helena Hnátová',nick:'Heli',photo:'photo-heli.jpg',abvExclude:['ZKY']},{name:'Markéta Hnátová',nick:'Maky',photo:'photo-maky.jpg'}]};
 let ABV_EXCLUDE={},FAMILY={};
 function applyConfig(c){if(c&&Array.isArray(c.players)&&c.players.length)CFG=c;ABV_EXCLUDE={};FAMILY={};
   for(const p of CFG.players){FAMILY[p.name]={nick:p.nick||'',photo:p.photo||''};if(Array.isArray(p.abvExclude))ABV_EXCLUDE[p.name]=p.abvExclude}
