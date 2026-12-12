@@ -518,7 +518,7 @@ function focusOf(team){if(!team||!DATA)return null;const names=[team.p1,team.p2]
 function focusKeys(league){return league.teams.filter(t=>(focusOf(t)||[]).length).map(t=>t.key)}
 function seriesOf(t){if(t.series)return t.series;if(t.source==='cvf')return 'abv';return /letní/i.test(t.name)?'leto':'pbl'}
 function seasonOf(t){const d=new Date(t.date+'T12:00:00');if(seriesOf(t)==='pbl'){const y=d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;return `${y}/${String(y+1).slice(2)}`}return String(d.getFullYear())}
-function catOf(t){return (t.category||'').replace('Ž','').replace('Z','')}
+function catOf(t){const c=t.category||'';return /^U\d{2}[ŽZ]$/.test(c)?c.slice(0,3):c}
 function playersIn(t){const out=new Set();for(const l of t.leagues)for(const tm of l.teams)for(const p of (focusOf(tm)||[]))out.add(p);return [...out]}
 const isCvf=l=>(l.system||'').startsWith('cvf-');
 // ČVS start list before the draw is published: only the registered pairs, no projected groups (ČVS systems differ from PVS)
