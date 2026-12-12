@@ -5,9 +5,12 @@
 // Players come from config.json (setPlayers). These defaults keep old callers working.
 export let PLAYERS = ['Helena Hnátová', 'Markéta Hnátová'];
 // ABV categories a player no longer plays (hidden in the app, never used for her profile link)
+// a player with "seniors": true in config.json: ČVS women's tournaments (Ženy, U21-U23) are searched as well
+export let SENIORS = false;
 export let ABV_EXCLUDE = { 'Helena Hnátová': ['ZKY'] };
 export function setPlayers(list) {
   PLAYERS = list.map(p => nfc(p.name).trim());
+  SENIORS = list.some(p => p.seniors === true);
   ABV_EXCLUDE = Object.fromEntries(list.filter(p => Array.isArray(p.abvExclude) && p.abvExclude.length).map(p => [nfc(p.name).trim(), p.abvExclude]));
 }
 export const surnames = () => [...new Set(PLAYERS.map(p => lastWord(p)))];
@@ -290,7 +293,7 @@ export function parseCvfList(html, parseHTML) {
   return out;
 }
 // every tournament the ČVS list files under "národní" (the list's own filter), youth women categories; not by name
-export const cvfCandidate = r => /národní/i.test(r.folder) && /U(14|16|18|20)\s*(ženy|dívky)/i.test(r.cat);
+export const cvfCandidate = r => /národní/i.test(r.folder) && (/U(14|16|18|20)\s*(ženy|dívky)/i.test(r.cat) || SENIORS && /^\s*(U2[1-3]\s*)?ženy\s*$/i.test(r.cat));
 
 export function parseCvfDetail(html, parseHTML) {
   const d = parseHTML(html);
@@ -299,7 +302,7 @@ export function parseCvfDetail(html, parseHTML) {
   const [title, place] = h1.split(' / ').map(x => (x || '').trim());
   const dm = body.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
   const date = dm ? `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` : null;
-  const kat = (body.match(/kategorie:\s*(U\d{2}\s*(?:ženy|dívky))/i) || [])[1] || (title.match(/U\d{2}/) || [''])[0] + ' ženy';
+  const kat = (body.match(/kategorie:\s*(U\d{2}\s*(?:ženy|dívky))/i) || [])[1] || ((title.match(/U\d{2}/) || [])[0] ? title.match(/U\d{2}/)[0] + ' ženy' : 'Ženy');
   const sheetA = [...d.querySelectorAll('a')].find(a => /docs\.google\.com\/spreadsheets/.test(a.getAttribute('href') || ''));
   const propA = [...d.querySelectorAll('a')].find(a => /\.pdf(\?|$)/i.test(a.getAttribute('href') || '') && /propozic/i.test((a.getAttribute('href') || '') + ' ' + txt(a)));
   const propozice = propA ? propA.getAttribute('href') : null;

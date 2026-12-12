@@ -88,9 +88,9 @@ async function cvfTournament(id, url) {
       const teams = L.parseStartList(L.parseCSV(sl));
       if (!teams.length) continue;
       total += teams.length;
+      if (!teams.some(x => L.isGirl(x.p1) || L.isGirl(x.p2))) continue; // not our players: skip the matches sheet
       const ut = await get(L.gvizUrl(sid, `${stage} - utkání`), 1);
       const matches = ut && !/<html/i.test(ut.slice(0, 200)) ? L.parseMatches(L.parseCSV(ut), teams) : [];
-      if (!teams.some(x => L.isGirl(x.p1) || L.isGirl(x.p2))) continue;
       t.leagues.push({ name, system: L.cvfSystem(stage, teams, matches), teams, official: matches.length ? { matches } : null });
     }
     const first = t.leagues.flatMap(l => (l.official && l.official.matches) || []).find(m => m.time);
